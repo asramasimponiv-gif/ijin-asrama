@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADMIN - IJIN ASRAMA</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: linear-gradient(160deg,#eef2ff 0%,#f8fafc 50%,#ecfeff 100%); font-family: system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .inp { width:100%; padding:.8rem 1rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; outline:none; transition:all .2s; }
+  .inp:focus { background:#fff; border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.18); }
+  .fade { animation:fade .3s ease; }
+  @keyframes fade { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  .tab-on { background:#fff; color:#4338ca; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .lnk { font-size:14px; font-weight:700; padding:.35rem .7rem; border-radius:10px; background:#eef2ff; color:#4338ca; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- LOGIN -->
+<div id="login" class="min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-sm bg-white rounded-[28px] shadow-2xl shadow-indigo-200/60 overflow-hidden fade">
+    <div class="bg-gradient-to-br from-slate-800 via-indigo-800 to-violet-700 px-6 py-8 text-center text-white">
+      <div class="text-4xl mb-2">🔐</div>
+      <h1 class="text-xl font-extrabold">ADMIN</h1>
+      <p class="text-indigo-200 text-sm mt-1 uppercase tracking-[.25em]">Sistem Ijin Asrama</p>
+    </div>
+    <div class="p-6 space-y-3">
+      <input type="password" id="pw" class="inp text-center" placeholder="Masukkan password" onkeydown="if(event.key==='Enter')masuk()">
+      <button id="btnMasuk" onclick="masuk()" class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-300/50 transition active:scale-95">MASUK</button>
+      <p id="err" class="text-center text-sm font-semibold text-red-500 min-h-[1rem]"></p>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dash" class="hidden max-w-3xl mx-auto p-4 pb-10">
+  <div class="rounded-[28px] bg-gradient-to-br from-slate-800 via-indigo-800 to-violet-700 text-white px-6 py-6 shadow-xl">
+    <div class="flex items-start justify-between">
+      <div>
+        <h1 class="text-xl font-extrabold">📊 Dashboard Admin</h1>
+        <p id="updated" class="text-indigo-200 text-sm mt-1">-</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="muat()" class="bg-white/15 hover:bg-white/25 rounded-xl px-3 py-2 text-sm font-bold">⟳ Muat</button>
+        <button onclick="keluar()" class="bg-white/15 hover:bg-white/25 rounded-xl px-3 py-2 text-sm font-bold">Keluar</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5" id="stats"></div>
+  </div>
+
+  <div class="mt-5 flex p-1 bg-slate-100 rounded-2xl text-sm font-bold text-slate-500">
+    <button id="t-ijin" onclick="setView('ijin')" class="flex-1 py-2.5 rounded-xl transition tab-on">📝 Ijin Keluar</button>
+    <button id="t-absen" onclick="setView('absen')" class="flex-1 py-2.5 rounded-xl transition">🚪 Ijin Masuk</button>
+  </div>
+
+  <input type="text" id="cari" oninput="render()" class="inp mt-3" placeholder="🔎 Cari nama / tujuan...">
+  <div id="list" class="mt-4 space-y-3"></div>
+</div>
+
+<script>
+  // ===== Penghubung ke Apps Script (API) =====
+  // GANTI dengan URL Web App Anda (berakhiran /exec)
+  const API_URL = "PASTE_URL_WEB_APP_DI_SINI";
+  // Meniru google.script.run agar sisa kode tidak berubah
+  const google = { script: { get run() {
+    let ok = function () {}, fail = function () {};
+    const r = {
+      withSuccessHandler: function (f) { ok = f; return r; },
+      withFailureHandler: function (f) { fail = f; return r; }
+    };
+    function call(action, data) {
+      fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: action, data: data }) })
+        .then(function (x) { return x.json(); })
+        .then(function (j) { ok(j); }, function (e) { fail(e); });
+    }
+    r.prosesData = function (d) { call('prosesData', d); };
+    r.absenCheckin = function (d) { call('absenCheckin', d); };
+    r.adminData = function (pass) { call('adminData', { pass: pass }); };
+    return r;
+  } } };
+
+  function $(id) { return document.getElementById(id); }
+  let PASS = '', DATA = null, VIEW = 'ijin', timer = null;
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function link(label, url) {
+    if (!url || url.indexOf('https://') !== 0) return null;
+    const a = el('a', 'lnk', label); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }
+
+  function masuk() {
+    PASS = $('pw').value;
+    if (!PASS) { $('err').textContent = 'Password wajib diisi.'; return; }
+    $('btnMasuk').disabled = true; $('err').textContent = 'Memeriksa...';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        $('btnMasuk').disabled = false;
+        if (!r.ok) { PASS = ''; $('err').textContent = r.error; return; }
+        $('err').textContent = ''; $('pw').value = '';
+        $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
+        DATA = r; tampil();
+        timer = setInterval(muat, 60000); // auto refresh tiap 1 menit
+      })
+      .withFailureHandler(function (e) { $('btnMasuk').disabled = false; $('err').textContent = 'Gagal: ' + (e.message || e); })
+      .adminData(PASS);
+  }
+  function muat() {
+    google.script.run.withSuccessHandler(function (r) { if (r.ok) { DATA = r; tampil(); } else keluar(); }).adminData(PASS);
+  }
+  function keluar() {
+    PASS = ''; DATA = null; clearInterval(timer);
+    $('dash').classList.add('hidden'); $('login').classList.remove('hidden');
+  }
+  function setView(v) {
+    VIEW = v;
+    $('t-ijin').classList.toggle('tab-on', v === 'ijin');
+    $('t-absen').classList.toggle('tab-on', v === 'absen');
+    render();
+  }
+
+  function tampil() {
+    $('updated').textContent = 'Diperbarui ' + DATA.diperbarui + ' · otomatis tiap 1 menit';
+    const box = $('stats'); box.innerHTML = '';
+    [['🚶', DATA.stat.ijinHariIni, 'Ijin hari ini'], ['📚', DATA.stat.totalIjin, 'Total ijin'],
+     ['📍', DATA.stat.absenHariIni, 'Check-in hari ini'], ['⚠️', DATA.stat.jauh, 'Jauh dari target']
+    ].forEach(function (s) {
+      const c = el('div', 'bg-white/10 rounded-2xl px-3 py-3 text-center');
+      c.appendChild(el('div', 'text-lg', s[0]));
+      c.appendChild(el('div', 'text-2xl font-extrabold', String(s[1])));
+      c.appendChild(el('div', 'text-sm text-indigo-200 uppercase tracking-wide', s[2]));
+      box.appendChild(c);
+    });
+    render();
+  }
+
+  function avatar(r) {
+    const initial = (r.nama || '?').charAt(0).toUpperCase();
+    const m = /\/d\/([^\/]+)/.exec(r.ttd || '');
+    const fallback = function () {
+      return el('div', 'w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-white font-extrabold flex items-center justify-center', initial);
+    };
+    if (!m) return fallback();
+    const img = el('img', 'w-14 h-14 shrink-0 rounded-2xl object-cover bg-slate-100');
+    img.alt = r.nama; img.loading = 'lazy';
+    img.src = 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w200';
+    img.onerror = function () { img.replaceWith(fallback()); };
+    return img;
+  }
+
+  function render() {
+    if (!DATA) return;
+    const q = $('cari').value.trim().toLowerCase();
+    const rows = (VIEW === 'ijin' ? DATA.ijin : DATA.absen).filter(function (r) {
+      return !q || (r.nama + ' ' + (r.tujuan || r.target || '')).toLowerCase().indexOf(q) > -1;
+    });
+    const box = $('list'); box.innerHTML = '';
+    if (!rows.length) { box.appendChild(el('div', 'text-center text-sm text-slate-400 py-10', 'Tidak ada data.')); return; }
+
+    rows.forEach(function (r) {
+      const card = el('div', 'bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex gap-3 fade');
+      card.appendChild(avatar(r));
+      const body = el('div', 'flex-1 min-w-0');
+      const top = el('div', 'flex items-start justify-between gap-2');
+      top.appendChild(el('div', 'font-bold text-slate-800 truncate', r.nama));
+      top.appendChild(el('div', 'text-sm font-semibold text-slate-400 shrink-0', r.waktu));
+      body.appendChild(top);
+
+      if (VIEW === 'ijin') {
+        body.appendChild(el('div', 'text-sm text-slate-600 mt-0.5', '📍 ' + r.tujuan));
+        body.appendChild(el('div', 'text-sm text-slate-500 mt-1', '🛫 Jam keluar: ' + (r.jam || '-')));
+      } else {
+        const ok = r.status === 'SESUAI';
+        const badge = el('span', 'inline-block text-sm font-bold px-2 py-0.5 rounded-full ' +
+          (ok ? 'bg-emerald-100 text-emerald-700' : r.status === 'JAUH DARI TARGET' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'), r.status);
+        const l = el('div', 'flex flex-wrap items-center gap-2 mt-1');
+        l.appendChild(el('span', 'text-sm font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700', r.tipe));
+        l.appendChild(badge);
+        body.appendChild(l);
+        body.appendChild(el('div', 'text-sm text-slate-500 mt-1', '🎯 ' + r.target + (r.jarak !== '' ? ' · ' + r.jarak + ' m' : '')));
+      }
+
+      const act = el('div', 'flex gap-2 mt-2');
+      [link('🗺️ Peta', r.maps), link('📷 Foto', r.ttd)].forEach(function (a) { if (a) act.appendChild(a); });
+      body.appendChild(act);
+      card.appendChild(body);
+      box.appendChild(card);
+    });
+  }
+</script>
+</body>
+</html>

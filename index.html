@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SISTEM IJIN ASRAMA</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: linear-gradient(160deg,#eef2ff 0%,#f8fafc 50%,#ecfeff 100%); font-family: system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .gps-red { background:#ef4444; box-shadow:0 0 10px #ef4444; }
+  .gps-green { background:#22c55e; box-shadow:0 0 10px #22c55e; }
+  .gps-amber { background:#f59e0b; box-shadow:0 0 10px #f59e0b; }
+  .inp { width:100%; padding:.8rem 1rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; outline:none; transition:all .2s; }
+  .inp:focus { background:#fff; border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.18); }
+  .lbl { display:block; font-size:14px; font-weight:700; letter-spacing:.06em; color:#64748b; text-transform:uppercase; margin:0 0 .3rem .25rem; }
+  .tab-on { background:#fff; color:#4338ca; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .chip { font-size:14px; padding:.3rem .7rem; border-radius:999px; background:#eef2ff; color:#4338ca; font-weight:600; }
+  .chip:active { transform:scale(.95); }
+  .chip-est { padding:.55rem 0; border-radius:12px; background:#eef2ff; color:#4338ca; font-size:14px; font-weight:700; transition:all .15s; }
+  .chip-est:active { transform:scale(.95); }
+  .chip-est.on { background:#4f46e5; color:#fff; box-shadow:0 4px 10px rgba(79,70,229,.35); }
+  .loader { border:4px solid #e2e8f0; border-top-color:#4f46e5; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .fade { animation:fade .3s ease; }
+  @keyframes fade { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+<div class="w-full max-w-md bg-white rounded-[28px] shadow-2xl shadow-indigo-200/60 overflow-hidden">
+
+  <!-- Header -->
+  <div class="relative bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 px-6 pt-7 pb-12 text-white text-center">
+    <div class="text-3xl mb-1">🏠</div>
+    <h1 class="text-xl font-extrabold tracking-tight">SISTEM IJIN ASRAMA</h1>
+    <p class="text-indigo-200 text-sm mt-1 uppercase tracking-[.25em]">Ytp - simponi v jakarta</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="-mt-6 mx-5 relative z-10 flex p-1 bg-slate-100 rounded-2xl text-sm font-bold text-slate-500">
+    <button id="tab-ijin" onclick="showTab('ijin')" class="flex-1 py-2.5 rounded-xl transition tab-on">📝 Ijin Keluar</button>
+    <button id="tab-checkin" onclick="showTab('checkin')" class="flex-1 py-2.5 rounded-xl transition">🚪 Ijin Masuk</button>
+  </div>
+
+  <!-- GPS bar -->
+  <div class="px-6 pt-4">
+    <div class="flex flex-wrap items-center justify-between gap-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+      <div class="flex items-center gap-2">
+        <div id="gps-light" class="gps-amber w-3 h-3 rounded-full transition-all duration-500"></div>
+        <span id="gps-label" class="text-sm font-bold text-slate-500 uppercase">Mencari GPS...</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="text" id="gps_coords" readonly class="text-sm text-slate-400 bg-transparent border-none text-right focus:outline-none w-36" placeholder="-">
+        <button onclick="startGPS()" title="Ulangi GPS" class="text-indigo-600 text-sm font-bold">⟳</button>
+      </div>
+    </div>
+    <div id="manual-area" class="hidden mt-2 fade">
+      <label class="block text-sm font-bold text-red-500 uppercase mb-1">GPS gagal. Masukkan lokasi manual:</label>
+      <input type="text" id="lokasi_manual" class="inp !bg-red-50 !border-red-200" placeholder="Nama toko / alamat / kampus">
+    </div>
+  </div>
+
+  <div class="p-6">
+    <!-- Nama (dipakai bersama kedua tab) -->
+    <div class="mb-4">
+      <label class="lbl">Nama</label>
+      <input type="text" id="nama" class="inp" placeholder="Nama lengkap" oninput="simpanNama()">
+    </div>
+
+    <!-- ===== TAB IJIN ===== -->
+    <div id="pane-ijin">
+      <div id="formIjin" class="space-y-4">
+        <div>
+          <label class="lbl">Tujuan Keluar</label>
+          <textarea id="tujuan" rows="2" class="inp" placeholder="Contoh: Mall Kokas Jakarta"></textarea>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button class="chip" onclick="isiTujuan('ATM')">🏧 ATM</button>
+            <button class="chip" onclick="isiTujuan('Kampus')">🎓 Kampus</button>
+            <button class="chip" onclick="isiTujuan('Mall')">🛍️ Mall</button>
+            <button class="chip" onclick="isiTujuan('Rumah Sakit / Klinik')">🏥 Klinik</button>
+            <button class="chip" onclick="isiTujuan('Gereja / Tempat Ibadah')">⛪ Ibadah</button>
+          </div>
+          <p class="text-sm text-slate-400 mt-1 ml-1">Tulis nama tempat sespesifik mungkin agar check-in bisa diverifikasi.</p>
+        </div>
+
+        <div>
+          <input type="hidden" id="jamBerangkat">
+          <button type="button" id="btnJam" onclick="ambilJam()" class="w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition">🕒 Ambil Jam</button>
+        </div>
+        <div>
+          <label class="lbl">Foto Selfie</label>
+          <button type="button" id="btnFoto" onclick="bukaKamera('ijin')" class="w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition">📸 Buka Kamera Selfie</button>
+          <img id="fotoPreview" alt="Preview selfie" class="hidden mx-auto mt-3 w-48 h-48 object-cover rounded-2xl shadow-md border-4 border-white">
+        </div>
+
+        <p class="text-sm text-slate-400 text-center">🔒 Dengan menekan Ajukan Ijin, lokasi Anda dicatat dan dikirim ke pengelola/orang tua.</p>
+
+        <button onclick="prosesValidasi()" class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-300/50 transition active:scale-95">
+          AJUKAN IJIN
+        </button>
+      </div>
+
+      <div id="loading-area" class="hidden py-10 text-center">
+        <div class="loader rounded-full h-12 w-12 mb-4 mx-auto"></div>
+        <h3 class="text-lg font-bold text-slate-700">Menyimpan Data...</h3>
+        <p class="text-sm text-slate-400">Mengirim ke database & Telegram</p>
+      </div>
+
+      <div id="wa-area" class="hidden py-4 text-center fade">
+        <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-800">IJIN TERSIMPAN!</h2>
+        <p class="text-sm text-slate-500 mt-2 mb-5">Klik tombol di bawah untuk melapor ke orang tua/pembimbing:</p>
+        <div class="grid gap-3">
+          <a id="linkMama" href="#" target="_blank" class="bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-4 rounded-2xl shadow-md transition">💬 Kirim ke Mama</a>
+          <a id="linkBapa" href="#" target="_blank" class="bg-[#075E54] hover:bg-[#054c44] text-white font-bold py-4 rounded-2xl shadow-md transition">💬 Kirim ke Bapa</a>
+        </div>
+        <button onclick="resetForm()" class="mt-6 text-slate-400 font-bold text-sm uppercase tracking-widest hover:text-indigo-600">← Kembali ke Awal</button>
+      </div>
+    </div>
+
+    <!-- ===== TAB CHECK-IN ===== -->
+    <div id="pane-checkin" class="hidden space-y-3 fade">
+      <p class="text-sm text-slate-500 leading-relaxed">Tekan saat tiba di tujuan, dan saat sudah kembali ke asrama. Jarak ke tujuan dihitung otomatis.</p>
+      <div>
+        <label class="lbl">Foto Selfie</label>
+        <button type="button" id="btnFotoMasuk" onclick="bukaKamera('masuk')" class="w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition">📸 Buka Kamera Selfie</button>
+        <img id="fotoPreviewMasuk" alt="Preview selfie" class="hidden mx-auto mt-3 w-48 h-48 object-cover rounded-2xl shadow-md border-4 border-white">
+      </div>
+      <button id="btnSampai" onclick="checkin('SAMPAI')" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-emerald-200 transition active:scale-95">📍 Saya Sudah Sampai</button>
+      <button id="btnPulang" onclick="checkin('PULANG')" class="w-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-sky-200 transition active:scale-95">🏠 Saya Sudah di Asrama</button>
+      <div id="hasilCheckin" class="hidden rounded-2xl p-4 text-sm font-semibold text-center fade"></div>
+    </div>
+
+    <!-- Admin -->
+    <div class="mt-6 pt-4 border-t border-slate-100 text-center">
+      <button type="button" id="linkAdmin" onclick="bukaAdmin()"
+         class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold tracking-wide shadow-md transition active:scale-95">
+        🔐 ADMIN
+      </button>
+      <p class="text-sm text-slate-400 mt-2">Khusus admin / orang tua (perlu password).</p>
+    </div>
+  </div>
+</div>
+
+<!-- Kamera selfie (langsung, tanpa galeri) -->
+<div id="camModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col items-center justify-center p-4">
+  <p class="text-white text-sm font-bold mb-3">Posisikan wajah di tengah, lalu tekan Jepret</p>
+  <video id="camVideo" playsinline muted class="w-full max-w-md rounded-2xl bg-slate-900" style="transform:scaleX(-1);max-height:65vh;object-fit:cover"></video>
+  <div class="flex gap-3 mt-5 w-full max-w-md">
+    <button type="button" onclick="tutupKamera()" class="flex-1 py-4 rounded-2xl bg-white/15 text-white font-bold text-sm">Batal</button>
+    <button type="button" onclick="jepret()" class="flex-[2] py-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 text-white font-bold text-sm shadow-lg">📸 JEPRET</button>
+  </div>
+</div>
+
+<script>
+  // ===== Penghubung ke Apps Script (API) =====
+  // GANTI dengan URL Web App Anda (berakhiran /exec)
+  const API_URL = "PASTE_URL_WEB_APP_DI_SINI";
+  // Meniru google.script.run agar sisa kode tidak berubah
+  const google = { script: { get run() {
+    let ok = function () {}, fail = function () {};
+    const r = {
+      withSuccessHandler: function (f) { ok = f; return r; },
+      withFailureHandler: function (f) { fail = f; return r; }
+    };
+    function call(action, data) {
+      fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: action, data: data }) })
+        .then(function (x) { return x.json(); })
+        .then(function (j) { ok(j); }, function (e) { fail(e); });
+    }
+    r.prosesData = function (d) { call('prosesData', d); };
+    r.absenCheckin = function (d) { call('absenCheckin', d); };
+    r.adminData = function (pass) { call('adminData', { pass: pass }); };
+    return r;
+  } } };
+
+  const gpsCoords = document.getElementById('gps_coords');
+  const manualArea = document.getElementById('manual-area');
+  let gpsRetryCount = 0;
+  const maxRetries = 2;
+
+  window.onload = function () {
+    startGPS();
+    try { const n = localStorage.getItem('nama_asrama'); if (n) { document.getElementById('nama').value = n; } } catch (e) {}
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function simpanNama() { try { localStorage.setItem('nama_asrama', $('nama').value); } catch (e) {} }
+  function isiTujuan(t) { $('tujuan').value = t; $('tujuan').focus(); }
+
+  function showTab(t) {
+    ['ijin', 'checkin'].forEach(function (k) {
+      $('pane-' + k).classList.toggle('hidden', k !== t);
+      $('tab-' + k).classList.toggle('tab-on', k === t);
+    });
+  }
+
+  // ---------- GPS ----------
+  function updateGPSUI(label, cls) {
+    $('gps-label').innerText = label;
+    $('gps-light').className = 'w-3 h-3 rounded-full transition-all duration-500 ' + cls;
+  }
+  function startGPS() {
+    updateGPSUI('Mencari GPS...', 'gps-amber');
+    if (!navigator.geolocation) { updateGPSUI('Tidak Didukung', 'gps-red'); manualArea.classList.remove('hidden'); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      gpsCoords.value = pos.coords.latitude.toFixed(7) + ',' + pos.coords.longitude.toFixed(7);
+      updateGPSUI('GPS Aktif (±' + Math.round(pos.coords.accuracy) + ' m)', 'gps-green');
+      manualArea.classList.add('hidden');
+    }, function () {
+      gpsCoords.value = '';
+      updateGPSUI('GPS Error', 'gps-red');
+      manualArea.classList.remove('hidden');
+    }, { enableHighAccuracy: true, timeout: 8000 });
+  }
+
+  // ---------- FOTO SELFIE ----------
+  let fotoData = '';
+  let camStream = null, camTarget = 'ijin', fotoMasuk = '';
+  async function bukaKamera(target) {
+    camTarget = target || 'ijin';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return gagalKamera('Browser tidak mendukung kamera langsung.');
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false
+      });
+      const v = $('camVideo');
+      v.srcObject = camStream;
+      await v.play();
+      $('camModal').classList.remove('hidden');
+    } catch (e) {
+      gagalKamera(e && e.name ? e.name : String(e));
+    }
+  }
+  function tutupKamera() {
+    if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    $('camVideo').srcObject = null;
+    $('camModal').classList.add('hidden');
+  }
+  function gagalKamera(kode) {
+    alert('📷 Kamera depan tidak bisa dibuka (' + kode + ').\nIzinkan akses kamera untuk halaman ini, lalu coba lagi. Foto dari galeri tidak diterima.');
+  }
+  function jepret() {
+    const v = $('camVideo');
+    if (!v.videoWidth) { alert('Kamera belum siap, tunggu sebentar.'); return; }
+    const MAX = 800; // ukuran sedang: sisi terpanjang 800px
+    let w = v.videoWidth, h = v.videoHeight;
+    if (Math.max(w, h) > MAX) { const k = MAX / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.translate(w, 0); ctx.scale(-1, 1); // cermin seperti pratinjau selfie
+    ctx.drawImage(v, 0, 0, w, h);
+    const hasil = c.toDataURL('image/jpeg', 0.7);
+    tutupKamera();
+    const masuk = camTarget === 'masuk';
+    if (masuk) fotoMasuk = hasil; else fotoData = hasil;
+    const p = $(masuk ? 'fotoPreviewMasuk' : 'fotoPreview');
+    p.src = hasil; p.classList.remove('hidden');
+    const b = $(masuk ? 'btnFotoMasuk' : 'btnFoto');
+    b.className = 'w-full py-4 rounded-2xl bg-emerald-50 text-emerald-700 border-2 border-emerald-200 font-bold text-sm active:scale-95 transition';
+    b.textContent = '✅ Foto siap (tekan untuk ambil ulang)';
+  }
+  function resetFotoMasuk() {
+    fotoMasuk = '';
+    $('fotoPreviewMasuk').classList.add('hidden');
+    const b = $('btnFotoMasuk');
+    b.className = 'w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition';
+    b.textContent = '📸 Buka Kamera Selfie';
+  }
+
+  // ---------- ADMIN ----------
+  function bukaAdmin() { window.open('admin.html', '_blank'); }
+
+  // ---------- JAM (tombol) ----------
+  function fmtJam(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function ambilJam() {
+    const j = fmtJam(new Date());
+    $('jamBerangkat').value = j;
+    const b = $('btnJam');
+    b.className = 'w-full py-4 rounded-2xl bg-emerald-50 text-emerald-700 border-2 border-emerald-200 font-bold text-sm active:scale-95 transition';
+    b.textContent = '✅ Jam keluar: ' + j + ' (tekan untuk ambil ulang)';
+  }
+
+  // ---------- IJIN ----------
+  function prosesValidasi() {
+    let lokasi = gpsCoords.value;
+    const manual = $('lokasi_manual').value.trim();
+    const nama = $('nama').value.trim();
+    const tujuan = $('tujuan').value.trim();
+
+    if (!lokasi) {
+      if (manual) lokasi = manual;
+      else if (gpsRetryCount < maxRetries) {
+        gpsRetryCount++;
+        alert('🚨 Lokasi GPS belum didapat. Tekan AJUKAN lagi, atau isi lokasi manual.');
+        manualArea.classList.remove('hidden'); startGPS(); return;
+      } else { alert("❌ Harap isi 'Lokasi Manual' karena GPS tidak merespon."); manualArea.classList.remove('hidden'); return; }
+    }
+    if (!nama || !tujuan || !fotoData) { alert('⚠️ Lengkapi Nama, Tujuan, dan Foto Selfie!'); return; }
+    if (!$('jamBerangkat').value) { alert('⚠️ Tekan tombol Ambil Jam dulu!'); return; }
+
+    $('formIjin').classList.add('hidden');
+    $('loading-area').classList.remove('hidden');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res.success) {
+          $('loading-area').classList.add('hidden');
+          $('wa-area').classList.remove('hidden');
+          $('linkMama').href = res.linkMama;
+          $('linkBapa').href = res.linkBapa;
+        } else handleError(res.error);
+      })
+      .withFailureHandler(function (e) { handleError(e.message || String(e)); })
+      .prosesData({
+        nama: nama, tujuan: tujuan,
+        jamBerangkat: $('jamBerangkat').value,
+        foto: fotoData, gps: lokasi
+      });
+  }
+  function handleError(err) {
+    alert('❌ TERJADI KESALAHAN:\n' + err);
+    $('formIjin').classList.remove('hidden');
+    $('loading-area').classList.add('hidden');
+  }
+  function resetForm() { location.reload(); }
+
+  // ---------- CHECK-IN ----------
+  function tampilHasil(teks, ok) {
+    const el = $('hasilCheckin');
+    el.className = 'rounded-2xl p-4 text-sm font-semibold text-center fade ' +
+      (ok === true ? 'bg-emerald-50 text-emerald-700' : ok === false ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-500');
+    el.innerText = teks;
+  }
+  function checkin(tipe) {
+    const nama = $('nama').value.trim();
+    if (!nama) { alert('Isi nama terlebih dahulu.'); return; }
+    if (!fotoMasuk) { alert('📸 Ambil foto selfie dulu sebelum check-in.'); return; }
+    if (!navigator.geolocation) { alert('Browser tidak mendukung GPS.'); return; }
+    ['btnSampai', 'btnPulang'].forEach(function (b) { $(b).disabled = true; $(b).classList.add('opacity-60'); });
+    tampilHasil('Mengambil lokasi...', null);
+
+    const selesai = function () { ['btnSampai', 'btnPulang'].forEach(function (b) { $(b).disabled = false; $(b).classList.remove('opacity-60'); }); };
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      const gps = pos.coords.latitude + ',' + pos.coords.longitude;
+      google.script.run
+        .withSuccessHandler(function (r) {
+          selesai();
+          if (r.success) {
+            tampilHasil((r.status === 'SESUAI' ? '✅ ' : '⚠️ ') + r.status + (r.jarak !== '' ? ' · jarak ' + r.jarak + ' m' : ''), r.status === 'SESUAI');
+            resetFotoMasuk();
+          } else tampilHasil('Gagal: ' + r.error, false);
+        })
+        .withFailureHandler(function (e) { selesai(); tampilHasil('Gagal: ' + (e.message || e), false); })
+        .absenCheckin({ nama: nama, tipe: tipe, gps: gps, foto: fotoMasuk });
+    }, function () {
+      selesai();
+      tampilHasil('GPS gagal. Aktifkan lokasi lalu coba lagi.', false);
+    }, { enableHighAccuracy: true, timeout: 15000 });
+  }
+</script>
+</body>
+</html>
