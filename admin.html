@@ -180,9 +180,10 @@
         const badge = el('span', 'inline-block text-sm font-bold px-2 py-0.5 rounded-full ' +
           (ok ? 'bg-emerald-100 text-emerald-700' : r.status === 'JAUH DARI TARGET' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'), r.status);
         const l = el('div', 'flex flex-wrap items-center gap-2 mt-1');
-        l.appendChild(el('span', 'text-sm font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700', r.tipe));
+        l.appendChild(el('span', 'text-sm font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700', r.tipe === 'PULANG' ? 'MASUK ASRAMA' : r.tipe));
         l.appendChild(badge);
         body.appendChild(l);
+        body.appendChild(el('div', 'text-sm text-slate-500 mt-1', '🕒 Jam masuk: ' + (r.jam || '-')));
         body.appendChild(el('div', 'text-sm text-slate-500 mt-1', '🎯 ' + r.target + (r.jarak !== '' ? ' · ' + r.jarak + ' m' : '')));
       }
 
