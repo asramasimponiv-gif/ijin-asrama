@@ -120,15 +120,17 @@
     </div>
 
     <!-- ===== TAB CHECK-IN ===== -->
-    <div id="pane-checkin" class="hidden space-y-3 fade">
-      <p class="text-sm text-slate-500 leading-relaxed">Tekan saat tiba di tujuan, dan saat sudah kembali ke asrama. Jarak ke tujuan dihitung otomatis.</p>
+    <div id="pane-checkin" class="hidden space-y-4 fade">
+      <div>
+        <input type="hidden" id="jamMasuk">
+        <button type="button" id="btnJamMasuk" onclick="ambilJamMasuk()" class="w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition">🕒 Ambil Jam</button>
+      </div>
       <div>
         <label class="lbl">Foto Selfie</label>
         <button type="button" id="btnFotoMasuk" onclick="bukaKamera('masuk')" class="w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition">📸 Buka Kamera Selfie</button>
         <img id="fotoPreviewMasuk" alt="Preview selfie" class="hidden mx-auto mt-3 w-48 h-48 object-cover rounded-2xl shadow-md border-4 border-white">
       </div>
-      <button id="btnSampai" onclick="checkin('SAMPAI')" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-emerald-200 transition active:scale-95">📍 Saya Sudah Sampai</button>
-      <button id="btnPulang" onclick="checkin('PULANG')" class="w-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-sky-200 transition active:scale-95">🏠 Saya Sudah di Asrama</button>
+      <button id="btnPulang" onclick="checkin('PULANG')" class="w-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-sky-200 transition active:scale-95">🏠 Saya Sudah Sampai di Asrama</button>
       <div id="hasilCheckin" class="hidden rounded-2xl p-4 text-sm font-semibold text-center fade"></div>
     </div>
 
@@ -285,6 +287,20 @@
     b.textContent = '✅ Jam keluar: ' + j + ' (tekan untuk ambil ulang)';
   }
 
+  function ambilJamMasuk() {
+    const j = fmtJam(new Date());
+    $('jamMasuk').value = j;
+    const b = $('btnJamMasuk');
+    b.className = 'w-full py-4 rounded-2xl bg-emerald-50 text-emerald-700 border-2 border-emerald-200 font-bold text-sm active:scale-95 transition';
+    b.textContent = '✅ Jam masuk: ' + j + ' (tekan untuk ambil ulang)';
+  }
+  function resetJamMasuk() {
+    $('jamMasuk').value = '';
+    const b = $('btnJamMasuk');
+    b.className = 'w-full py-4 rounded-2xl bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-200 font-bold text-sm active:scale-95 transition';
+    b.textContent = '🕒 Ambil Jam';
+  }
+
   // ---------- IJIN ----------
   function prosesValidasi() {
     let lokasi = gpsCoords.value;
@@ -338,12 +354,13 @@
   function checkin(tipe) {
     const nama = $('nama').value.trim();
     if (!nama) { alert('Isi nama terlebih dahulu.'); return; }
+    if (!$('jamMasuk').value) { alert('⚠️ Tekan tombol Ambil Jam dulu!'); return; }
     if (!fotoMasuk) { alert('📸 Ambil foto selfie dulu sebelum check-in.'); return; }
     if (!navigator.geolocation) { alert('Browser tidak mendukung GPS.'); return; }
-    ['btnSampai', 'btnPulang'].forEach(function (b) { $(b).disabled = true; $(b).classList.add('opacity-60'); });
+    ['btnPulang'].forEach(function (b) { $(b).disabled = true; $(b).classList.add('opacity-60'); });
     tampilHasil('Mengambil lokasi...', null);
 
-    const selesai = function () { ['btnSampai', 'btnPulang'].forEach(function (b) { $(b).disabled = false; $(b).classList.remove('opacity-60'); }); };
+    const selesai = function () { ['btnPulang'].forEach(function (b) { $(b).disabled = false; $(b).classList.remove('opacity-60'); }); };
     navigator.geolocation.getCurrentPosition(function (pos) {
       const gps = pos.coords.latitude + ',' + pos.coords.longitude;
       google.script.run
@@ -352,10 +369,11 @@
           if (r.success) {
             tampilHasil((r.status === 'SESUAI' ? '✅ ' : '⚠️ ') + r.status + (r.jarak !== '' ? ' · jarak ' + r.jarak + ' m' : ''), r.status === 'SESUAI');
             resetFotoMasuk();
+            resetJamMasuk();
           } else tampilHasil('Gagal: ' + r.error, false);
         })
         .withFailureHandler(function (e) { selesai(); tampilHasil('Gagal: ' + (e.message || e), false); })
-        .absenCheckin({ nama: nama, tipe: tipe, gps: gps, foto: fotoMasuk });
+        .absenCheckin({ nama: nama, tipe: tipe, gps: gps, foto: fotoMasuk, jam: $('jamMasuk').value });
     }, function () {
       selesai();
       tampilHasil('GPS gagal. Aktifkan lokasi lalu coba lagi.', false);
